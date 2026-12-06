@@ -39,7 +39,7 @@ class Z {
       splashFactory: InkSparkle.splashFactory,
       textSelectionTheme: const TextSelectionThemeData(cursorColor: green, selectionColor: Color(0x5516C172), selectionHandleColor: green),
       snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: ink),
-      pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder(), TargetPlatform.iOS: CupertinoPageTransitionsBuilder()}),
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: ZoomPageTransitionsBuilder()}),
     );
   }
 
