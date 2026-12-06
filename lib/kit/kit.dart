@@ -503,18 +503,14 @@ class Btn extends StatelessWidget {
         opacity: onTap == null ? .45 : 1,
         child: Container(
           height: small ? 48 : 58,
-          decoration: BoxDecoration(gradient: g, borderRadius: r, boxShadow: Z.glow(glowC, .28)),
-          child: ClipRRect(
-            borderRadius: r,
-            child: Shine(
-              child: Center(
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (icon != null) ...[Icon(icon, color: Colors.white, size: small ? 18 : 20), const SizedBox(width: 8)],
-                  Text(label, style: Z.h(small ? 14.5 : 16, color: Colors.white)),
-                  if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-                ]),
-              ),
-            ),
+          padding: EdgeInsets.symmetric(horizontal: small ? 18 : 22),
+          decoration: BoxDecoration(gradient: g, borderRadius: r, boxShadow: Z.glow(glowC, .16)),
+          child: Center(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[Icon(icon, color: Colors.white, size: small ? 18 : 20), const SizedBox(width: 8)],
+              Text(label, maxLines: 1, style: Z.h(small ? 14.5 : 16, color: Colors.white, w: FontWeight.w600)),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ]),
           ),
         ),
       ),
