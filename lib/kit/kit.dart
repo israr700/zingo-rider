@@ -33,21 +33,29 @@ class Z {
   static const gradMint = LinearGradient(colors: [Color(0xFFEFFBF3), Color(0xFFD8F5E4)], begin: Alignment.topLeft, end: Alignment.bottomRight);
 
   static ThemeData theme() {
-    final base = ThemeData(useMaterial3: true, brightness: Brightness.light, colorSchemeSeed: green, scaffoldBackgroundColor: bg);
+    final base = ThemeData(useMaterial3: true, brightness: Brightness.light, colorSchemeSeed: green, scaffoldBackgroundColor: bg, fontFamily: 'Inter');
     return base.copyWith(
       textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink),
       splashFactory: InkSparkle.splashFactory,
       textSelectionTheme: const TextSelectionThemeData(cursorColor: green, selectionColor: Color(0x5516C172), selectionHandleColor: green),
       snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: ink),
-      pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: ZoomPageTransitionsBuilder()}),
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder(), TargetPlatform.iOS: CupertinoPageTransitionsBuilder()}),
     );
   }
 
   static List<BoxShadow> shadow([double o = .07, double blur = 24, double dy = 10]) => [BoxShadow(color: ink.withValues(alpha: o), blurRadius: blur, offset: Offset(0, dy))];
   static List<BoxShadow> glow(Color c, [double o = .35]) => [BoxShadow(color: c.withValues(alpha: o), blurRadius: 22, offset: const Offset(0, 10))];
 
-  static TextStyle h(double size, {Color color = ink, FontWeight w = FontWeight.w800}) => TextStyle(fontSize: size, fontWeight: w, color: color, letterSpacing: -size * .03, height: 1.12);
-  static TextStyle t(double size, {Color color = sub, FontWeight w = FontWeight.w500, double height = 1.35}) => TextStyle(fontSize: size, fontWeight: w, color: color, height: height);
+  /// Headings: Inter Display (international, clean). Body: Inter.
+  static TextStyle h(double size, {Color color = ink, FontWeight w = FontWeight.w700}) => TextStyle(
+        fontFamily: size >= 17 ? 'InterDisplay' : 'Inter',
+        fontSize: size,
+        fontWeight: w == FontWeight.w900 ? FontWeight.w800 : w,
+        color: color,
+        letterSpacing: size >= 22 ? -size * .025 : -size * .01,
+        height: 1.15,
+      );
+  static TextStyle t(double size, {Color color = sub, FontWeight w = FontWeight.w400, double height = 1.4}) => TextStyle(fontFamily: 'Inter', fontSize: size, fontWeight: w, color: color, height: height, letterSpacing: -size * .004);
 
   static String money(num v) {
     final neg = v < 0;
@@ -141,14 +149,24 @@ class Img {
 
 // ───────────────────────── navigation helpers ─────────────────────────
 Route<T> zRoute<T>(Widget page) => PageRouteBuilder<T>(
-      transitionDuration: const Duration(milliseconds: 520),
-      reverseTransitionDuration: const Duration(milliseconds: 380),
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 420),
+      reverseTransitionDuration: const Duration(milliseconds: 340),
       pageBuilder: (_, __, ___) => page,
-      transitionsBuilder: (_, a, __, child) {
-        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-        return FadeTransition(
-          opacity: c,
-          child: SlideTransition(position: Tween(begin: const Offset(0, .06), end: Offset.zero).animate(c), child: child),
+      transitionsBuilder: (_, a, sec, child) {
+        // native-feel: new page slides in from the right over a softly dimmed,
+        // slightly parallaxed previous page (no see-through ghosting)
+        final inC = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        final outC = CurvedAnimation(parent: sec, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        return SlideTransition(
+          position: Tween(begin: Offset.zero, end: const Offset(-.28, 0)).animate(outC),
+          child: SlideTransition(
+            position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(inC),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: Z.bg, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 24, offset: const Offset(-6, 0))]),
+              child: child,
+            ),
+          ),
         );
       },
     );

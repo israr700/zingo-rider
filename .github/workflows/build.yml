@@ -28,7 +28,7 @@ jobs:
           cp -r lib build_app/lib
           cp pubspec.yaml build_app/pubspec.yaml
           if [ -d assets ]; then cp -r assets build_app/assets; fi
-          python3 tools/patch_android.py build_app "Zingo Rider" "#0E1B14" icon
+          python3 tools/patch_android.py build_app "Zingo Rider" "#FFF7D9" icon
 
       - name: APK build
         working-directory: build_app

@@ -9,7 +9,8 @@ import 'misc.dart';
 
 class HomeTab extends StatefulWidget {
   final ValueChanged<int> onTab;
-  const HomeTab({super.key, required this.onTab});
+  final bool active;
+  const HomeTab({super.key, required this.onTab, this.active = true});
   @override
   State<HomeTab> createState() => _HomeTabState();
 }
@@ -49,7 +50,14 @@ class _HomeTabState extends State<HomeTab> {
   void schedule([int secs = 6]) {
     reqTimer?.cancel();
     reqTimer = Timer(Duration(seconds: secs), () {
-      if (mounted && s.online && !showing) incoming();
+      if (!mounted || !s.online || showing) return;
+      // only ring when the rider is actually looking at the home map
+      final visible = widget.active && (ModalRoute.of(context)?.isCurrent ?? false);
+      if (visible) {
+        incoming();
+      } else {
+        schedule(4);
+      }
     });
   }
 
@@ -71,10 +79,10 @@ class _HomeTabState extends State<HomeTab> {
     if (!mounted) return;
     if (ok == true) {
       await go(context, const TripScreen());
-      if (mounted && s.online) schedule(8);
+      if (mounted && s.online) schedule(15);
     } else {
       toast(context, 'Order declined · Next one is on the way', icon: Icons.close_rounded, color: Z.orange);
-      schedule(9);
+      schedule(25);
     }
   }
 
@@ -237,13 +245,14 @@ class _HomeTabState extends State<HomeTab> {
               Text('Online for $onlineFor · Green Avenue', style: Z.t(12.5, color: Colors.white60)),
             ]),
           ),
-          Tap(
-            onTap: incoming,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
-              child: Text('Demo', style: Z.h(11.5, color: Z.yellow)),
-            ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.schedule_rounded, size: 13, color: Z.yellow),
+              const SizedBox(width: 4),
+              Text('~2 min', style: Z.h(11.5, color: Z.yellow)),
+            ]),
           ),
         ]),
         const SizedBox(height: 14),

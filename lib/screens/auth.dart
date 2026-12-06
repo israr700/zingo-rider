@@ -190,7 +190,7 @@ class _RiderOtpState extends State<RiderOtp> {
           const Spacer(),
           Padding(
             padding: const EdgeInsets.fromLTRB(26, 0, 26, 20),
-            child: GridView.count(
+            child: GridView.count(padding: EdgeInsets.zero, 
               crossAxisCount: 3,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -293,7 +293,7 @@ class _SignupFlowState extends State<SignupFlow> {
           const SizedBox(height: 6),
           Text('You can change it later from your profile.', style: Z.t(14)),
           const SizedBox(height: 18),
-          GridView.count(
+          GridView.count(padding: EdgeInsets.zero, 
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),

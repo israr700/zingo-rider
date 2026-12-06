@@ -409,7 +409,7 @@ class RatingsScreen extends StatelessWidget {
         const SizedBox(height: 16),
         Text('Compliments', style: Z.h(17)),
         const SizedBox(height: 10),
-        GridView.count(
+        GridView.count(padding: EdgeInsets.zero, 
           crossAxisCount: 4,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

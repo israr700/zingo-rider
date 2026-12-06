@@ -56,7 +56,7 @@ class _RiderShellState extends State<RiderShell> {
       child: Scaffold(
         extendBody: true,
         body: IndexedStack(index: tab, children: [
-          HomeTab(onTab: (i) => setState(() => tab = i)),
+          HomeTab(active: tab == 0, onTab: (i) => setState(() => tab = i)),
           const EarningsTab(),
           const TripsTab(),
           const ProfileTab(),

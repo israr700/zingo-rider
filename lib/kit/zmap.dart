@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
 import 'kit.dart';
@@ -60,110 +61,274 @@ class MapPainter extends CustomPainter {
   final Color routeColor;
   MapPainter({this.progress = 0, this.showRoute = false, this.dash = 0, this.path, this.routeColor = Z.green});
 
-  void label(Canvas c, String t, Offset at, {double angle = 0}) {
-    final tp = TextPainter(
-      text: TextSpan(text: t, style: const TextStyle(color: Color(0xFF9DAA98), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .8)),
-      textDirection: TextDirection.ltr,
-    )..layout();
+  // ── static city layout (map units 400 x 520) ──
+  static const _major = [
+    [Offset(-10, 118), Offset(410, 118), 22.0],
+    [Offset(-10, 316), Offset(410, 316), 24.0],
+    [Offset(170, -10), Offset(170, 530), 22.0],
+    [Offset(322, -10), Offset(322, 530), 20.0],
+  ];
+  static const _minor = [
+    [Offset(-10, 228), Offset(170, 228), 11.0],
+    [Offset(250, -10), Offset(250, 316), 11.0],
+    [Offset(90, 316), Offset(90, 465), 11.0],
+    [Offset(170, 420), Offset(410, 420), 11.0],
+    [Offset(-10, 52), Offset(170, 52), 7.0],
+    [Offset(96, 118), Offset(96, 228), 7.0],
+    [Offset(170, 186), Offset(322, 186), 7.0],
+    [Offset(372, 118), Offset(372, 316), 7.0],
+    [Offset(322, 52), Offset(410, 52), 7.0],
+    [Offset(-10, 388), Offset(90, 388), 7.0],
+    [Offset(250, 316), Offset(250, 420), 7.0],
+  ];
+  static const _parks = [Rect.fromLTWH(8, 236, 154, 68), Rect.fromLTWH(334, 330, 80, 82), Rect.fromLTWH(184, 330, 54, 32)];
+  static const _arterialFill = Color(0xFFFFE9A8);
+  static const _arterialCase = Color(0xFFF1CF6A);
+
+  static bool _onRoad(Rect r) {
+    for (final l in [..._major, ..._minor]) {
+      final a = l[0] as Offset, b = l[1] as Offset, w = (l[2] as double) / 2 + 4;
+      final road = Rect.fromPoints(a, b).inflate(w);
+      if (road.overlaps(r)) return true;
+    }
+    for (final p in _parks) {
+      if (p.inflate(3).overlaps(r)) return true;
+    }
+    if (r.bottom > 452) return true; // river bank
+    return false;
+  }
+
+  static List<Rect>? _bld;
+  static List<Rect> get buildings {
+    if (_bld != null) return _bld!;
+    final rnd = math.Random(7);
+    final out = <Rect>[];
+    for (double y = 4; y < 460; y += 15) {
+      for (double x = 4; x < 404; x += 15) {
+        if (rnd.nextDouble() < .16) continue;
+        final w = 8 + rnd.nextDouble() * 9, h = 7 + rnd.nextDouble() * 9;
+        final r = Rect.fromLTWH(x + rnd.nextDouble() * 3, y + rnd.nextDouble() * 3, w, h);
+        if (!_onRoad(r)) out.add(r);
+      }
+    }
+    return _bld = out;
+  }
+
+  static ui.Picture? _base;
+  static ui.Picture get base => _base ??= _drawBase();
+
+  static void _label(Canvas c, String t, Offset at, {double angle = 0, Color color = const Color(0xFF6E7681), double size = 8.5, bool italic = false}) {
+    TextPainter tp(Paint? stroke) => TextPainter(
+          text: TextSpan(
+            text: t,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: size,
+              fontWeight: FontWeight.w600,
+              fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+              letterSpacing: .6,
+              foreground: stroke,
+              color: stroke == null ? color : null,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+    final halo = tp(Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = Colors.white.withValues(alpha: .92));
+    final fill = tp(null);
     c.save();
     c.translate(at.dx, at.dy);
     c.rotate(angle);
-    tp.paint(c, Offset(-tp.width / 2, -tp.height / 2));
+    halo.paint(c, Offset(-halo.width / 2, -halo.height / 2));
+    fill.paint(c, Offset(-fill.width / 2, -fill.height / 2));
     c.restore();
+  }
+
+  static ui.Picture _drawBase() {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    c.drawRect(const Rect.fromLTWH(0, 0, CityMap.w, CityMap.h), Paint()..color = const Color(0xFFF2F0EB));
+
+    // water
+    final river = Path()
+      ..moveTo(-10, 466)
+      ..cubicTo(80, 446, 140, 500, 230, 484)
+      ..cubicTo(300, 472, 350, 496, 410, 482)
+      ..lineTo(410, 530)
+      ..lineTo(-10, 530)
+      ..close();
+    c.drawPath(river, Paint()..color = const Color(0xFFA8D5F0));
+    c.drawPath(
+        river,
+        Paint()
+          ..color = const Color(0xFF8CC6E8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2);
+
+    // parks
+    for (final p in _parks) {
+      c.drawRRect(RRect.fromRectAndRadius(p, const Radius.circular(6)), Paint()..color = const Color(0xFFC8E7BF));
+    }
+    final walk = Paint()
+      ..color = const Color(0xFFE9F4E2)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    c.drawPath(
+        Path()
+          ..moveTo(14, 296)
+          ..quadraticBezierTo(70, 250, 156, 280),
+        walk);
+    c.drawPath(
+        Path()
+          ..moveTo(340, 404)
+          ..quadraticBezierTo(380, 360, 410, 340),
+        walk);
+    final tree = Paint()..color = const Color(0xFFAFD9A1);
+    final rnd = math.Random(3);
+    for (final p in _parks) {
+      for (var i = 0; i < (p.width * p.height / 260).round(); i++) {
+        c.drawCircle(Offset(p.left + 5 + rnd.nextDouble() * (p.width - 10), p.top + 5 + rnd.nextDouble() * (p.height - 10)), 2.2 + rnd.nextDouble() * 2.6, tree);
+      }
+    }
+
+    // buildings with a soft 3D edge
+    final bEdge = Paint()..color = const Color(0xFFDCD7CC);
+    final bFill = Paint()..color = const Color(0xFFE8E4DC);
+    for (final b in buildings) {
+      c.drawRRect(RRect.fromRectAndRadius(b.shift(const Offset(.8, 1.2)), const Radius.circular(1.5)), bEdge);
+      c.drawRRect(RRect.fromRectAndRadius(b, const Radius.circular(1.5)), bFill);
+    }
+
+    // roads: casing first, then fill
+    void road(List l, Color casing) {
+      final a = l[0] as Offset, b = l[1] as Offset, w = l[2] as double;
+      c.drawLine(
+          a,
+          b,
+          Paint()
+            ..color = casing
+            ..strokeWidth = w + 2.4
+            ..strokeCap = StrokeCap.square);
+    }
+
+    void roadFill(List l, Color fill) {
+      final a = l[0] as Offset, b = l[1] as Offset, w = l[2] as double;
+      c.drawLine(
+          a,
+          b,
+          Paint()
+            ..color = fill
+            ..strokeWidth = w
+            ..strokeCap = StrokeCap.square);
+    }
+
+    for (final l in _minor) {
+      road(l, const Color(0xFFDCD8CF));
+    }
+    for (final l in _minor) {
+      roadFill(l, Colors.white);
+    }
+    for (var i = 0; i < _major.length; i++) {
+      final art = i == 1 || i == 2;
+      road(_major[i], art ? _arterialCase : const Color(0xFFD3CEC3));
+    }
+    for (var i = 0; i < _major.length; i++) {
+      final art = i == 1 || i == 2;
+      roadFill(_major[i], art ? _arterialFill : Colors.white);
+    }
+    // lane markings on major roads
+    final lane = Paint()
+      ..color = Colors.white.withValues(alpha: .9)
+      ..strokeWidth = 1;
+    for (double x = 0; x < CityMap.w; x += 14) {
+      c.drawLine(Offset(x, 316), Offset(x + 7, 316), lane);
+    }
+    for (double y = 0; y < CityMap.h; y += 14) {
+      c.drawLine(Offset(170, y), Offset(170, y + 7), lane);
+    }
+    final lane2 = Paint()
+      ..color = const Color(0xFFE6E2DA)
+      ..strokeWidth = .9;
+    for (double x = 0; x < CityMap.w; x += 14) {
+      c.drawLine(Offset(x, 118), Offset(x + 7, 118), lane2);
+    }
+    for (double y = 0; y < CityMap.h; y += 14) {
+      c.drawLine(Offset(322, y), Offset(322, y + 7), lane2);
+    }
+    // crossings
+    final zebra = Paint()..color = Colors.white;
+    for (final x in const [170.0, 322.0]) {
+      for (final y in const [118.0, 316.0]) {
+        for (var k = -3; k <= 3; k++) {
+          c.drawRect(Rect.fromCenter(center: Offset(x + k * 3.2, y - 16), width: 1.6, height: 5), zebra);
+        }
+      }
+    }
+
+    _label(c, 'GREEN AVENUE', const Offset(250, 316), color: const Color(0xFF8A6A12));
+    _label(c, 'MAIN BLVD', const Offset(170, 64), angle: math.pi / 2, color: const Color(0xFF8A6A12));
+    _label(c, 'PARK STREET', const Offset(322, 236), angle: math.pi / 2);
+    _label(c, 'CANAL ROAD', const Offset(60, 118));
+    _label(c, 'Central Park', const Offset(84, 272), color: const Color(0xFF3E8A3A), size: 9, italic: true);
+    _label(c, 'Riverside', const Offset(250, 500), color: const Color(0xFF2F7FB5), size: 10, italic: true);
+    _label(c, 'Oak St', const Offset(250, 164), angle: math.pi / 2, size: 7.5);
+    _label(c, 'Elm St', const Offset(56, 228), size: 7.5);
+    return rec.endRecording();
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / CityMap.w, size.height / CityMap.h);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, CityMap.w, CityMap.h), Paint()..color = const Color(0xFFEFF3E8));
-
-    // river
-    final river = Path()
-      ..moveTo(-10, 470)
-      ..cubicTo(80, 440, 130, 510, 230, 490)
-      ..cubicTo(310, 474, 340, 505, 410, 488);
-    canvas.drawPath(river, Paint()
-      ..color = const Color(0xFFCDE7F2)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 26);
-
-    final block = Paint()..color = const Color(0xFFE4EADC);
-    final roof = Paint()..color = const Color(0xFFDCE3D2);
-    final park = Paint()..color = const Color(0xFFD3EBC6);
-    for (final b in const [
-      Rect.fromLTWH(12, 14, 144, 90), Rect.fromLTWH(184, 14, 52, 90), Rect.fromLTWH(264, 14, 44, 90), Rect.fromLTWH(336, 14, 72, 90),
-      Rect.fromLTWH(12, 132, 144, 82), Rect.fromLTWH(184, 132, 52, 170), Rect.fromLTWH(264, 132, 44, 170), Rect.fromLTWH(336, 132, 72, 170),
-      Rect.fromLTWH(12, 330, 144, 120), Rect.fromLTWH(184, 330, 124, 120),
-    ]) {
-      canvas.drawRRect(RRect.fromRectAndRadius(b, const Radius.circular(10)), block);
-      canvas.drawRRect(RRect.fromRectAndRadius(b.deflate(10), const Radius.circular(6)), roof);
-    }
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(12, 242, 144, 60), const Radius.circular(12)), park);
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(336, 330, 72, 120), const Radius.circular(12)), park);
-    final tree = Paint()..color = const Color(0xFFB7DDA2);
-    final tree2 = Paint()..color = const Color(0xFFA5D28C);
-    for (final t in const [Offset(30, 258), Offset(58, 284), Offset(92, 262), Offset(126, 286), Offset(352, 350), Offset(388, 372), Offset(356, 410), Offset(390, 430)]) {
-      canvas.drawCircle(t, 9, tree);
-      canvas.drawCircle(t + const Offset(-2, -2), 5, tree2);
-    }
-
-    final road = Paint()
-      ..color = Colors.white
-      ..strokeCap = StrokeCap.round;
-    void line(Offset a, Offset b, double wd) => canvas.drawLine(a, b, road..strokeWidth = wd);
-    line(const Offset(-10, 118), const Offset(410, 118), 22);
-    line(const Offset(-10, 316), const Offset(410, 316), 24);
-    line(const Offset(170, -10), const Offset(170, 530), 22);
-    line(const Offset(322, -10), const Offset(322, 530), 20);
-    line(const Offset(-10, 228), const Offset(170, 228), 9);
-    line(const Offset(250, -10), const Offset(250, 316), 9);
-    line(const Offset(90, 316), const Offset(90, 460), 9);
-    final mid = Paint()
-      ..color = const Color(0xFFFFE9A6)
-      ..strokeWidth = 1.6;
-    for (double x = 0; x < CityMap.w; x += 16) {
-      canvas.drawLine(Offset(x, 316), Offset(x + 8, 316), mid);
-    }
-    for (double y = 0; y < CityMap.h; y += 16) {
-      canvas.drawLine(Offset(170, y), Offset(170, y + 8), mid);
-    }
-    label(canvas, 'GREEN AVENUE', const Offset(86, 330));
-    label(canvas, 'MAIN BLVD', const Offset(183, 60), angle: math.pi / 2);
-    label(canvas, 'PARK STREET', const Offset(335, 230), angle: math.pi / 2);
-    label(canvas, 'RIVERSIDE', const Offset(250, 482));
-    label(canvas, 'CENTRAL PARK', const Offset(84, 272));
+    canvas.drawPicture(base);
 
     final p = path;
     if (showRoute && p != null) {
       final m = p.computeMetrics().first;
-      final at = m.length * progress;
-      canvas.drawPath(p, Paint()
-        ..color = Colors.white
+      final at = m.length * progress.clamp(0.0, 1.0).toDouble();
+      Paint st(Color c, double w) => Paint()
+        ..color = c
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 14
+        ..strokeWidth = w
         ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round);
-      canvas.drawPath(m.extractPath(0, at), Paint()
-        ..color = const Color(0xFFBFC9BC)
+        ..strokeJoin = StrokeJoin.round;
+      final ahead = m.extractPath(at, m.length);
+      final done = m.extractPath(0, at);
+      canvas.drawPath(done, st(const Color(0xFF8E9A93), 9));
+      canvas.drawPath(done, st(const Color(0xFFB9C3BD), 6));
+      canvas.drawPath(ahead, st(Color.lerp(routeColor, Colors.black, .35)!, 10));
+      canvas.drawPath(ahead, st(routeColor, 7));
+      // moving chevrons show live direction
+      final chev = Paint()
+        ..color = Colors.white.withValues(alpha: .9)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
+        ..strokeWidth = 1.6
         ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round);
-      final rest = Paint()
-        ..color = routeColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..strokeCap = StrokeCap.round;
-      for (double d = at + dash * 18; d < m.length; d += 18) {
-        canvas.drawPath(m.extractPath(d, math.min(d + 10, m.length)), rest);
+        ..strokeJoin = StrokeJoin.round;
+      for (double d = at + 10 + dash * 22; d < m.length - 8; d += 22) {
+        final t = m.getTangentForOffset(d);
+        if (t == null) continue;
+        final ang = math.atan2(t.vector.dy, t.vector.dx);
+        canvas.save();
+        canvas.translate(t.position.dx, t.position.dy);
+        canvas.rotate(ang);
+        canvas.drawPath(
+            Path()
+              ..moveTo(-2, -2.6)
+              ..lineTo(1.4, 0)
+              ..lineTo(-2, 2.6),
+            chev);
+        canvas.restore();
       }
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant MapPainter old) => old.progress != progress || old.dash != dash || old.showRoute != showRoute;
+  bool shouldRepaint(covariant MapPainter old) => old.progress != progress || old.dash != dash || old.showRoute != showRoute || old.path != path;
 }
 
 class _Ping extends StatelessWidget {
@@ -229,7 +394,7 @@ class _LiveMapState extends State<LiveMap> with SingleTickerProviderStateMixin {
       final tan = metric.getTangentForOffset(metric.length * widget.progress.clamp(0.0, 1.0).toDouble());
       final pos = map(tan?.position ?? widget.from);
       final v = tan?.vector ?? const Offset(1, 0);
-      final heading = math.atan2(v.dy * sy, v.dx * sx) + math.pi / 2;
+      final heading = math.atan2(v.dy * sy, v.dx * sx) - math.pi / 2; // scooter art faces down
       return AnimatedBuilder(
         animation: pulse,
         builder: (_, __) {
@@ -303,7 +468,7 @@ class _FleetMapState extends State<FleetMap> with SingleTickerProviderStateMixin
               final tan = m.getTangentForOffset(m.length * t);
               if (tan == null) return const SizedBox();
               final pos = Offset(tan.position.dx * sx, tan.position.dy * sy);
-              final ang = math.atan2(tan.vector.dy * sy, tan.vector.dx * sx) + math.pi / 2;
+              final ang = math.atan2(tan.vector.dy * sy, tan.vector.dx * sx) - math.pi / 2; // art faces down
               final busy = i % 3 != 0;
               return Positioned(
                 left: pos.dx - 22,
